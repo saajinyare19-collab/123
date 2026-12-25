@@ -170,7 +170,7 @@ table{min-width:820px}.brand h1{font-size:22px}.brand img{width:58px;height:58px
 {% for r in rows %}
 <tr data-category="{{ r.category }}" data-search="{{ r.name }} {{ r.comments }}">
   <td>{{ r.id }}</td>
-  <td><strong>{{ r.name }}</strong><div class="date">{{ r.created_at }} UTC</div></td>
+  <td><strong>{{ r.name }}</strong><div class="date" data-created-at="{{ r.created_at }}Z">{{ r.created_at }} UTC</div></td>
   <td><span class="badge">{{ categories[r.category] }}</span></td>
   <td class="msg">{{ r.comments }}</td>
   <td><div class="actions">
@@ -193,6 +193,13 @@ const search=document.querySelector('#search');
 const filter=document.querySelector('#categoryFilter');
 const empty=document.querySelector('#empty');
 const toast=document.querySelector('#toast');
+document.querySelectorAll('[data-created-at]').forEach(element=>{
+const date=new Date(element.dataset.createdAt);
+if(!Number.isNaN(date.getTime())){
+element.textContent=new Intl.DateTimeFormat(undefined,{
+dateStyle:'medium',timeStyle:'medium'
+}).format(date);
+}});
 function showToast(message){toast.textContent=message;toast.classList.add('show');
 setTimeout(()=>toast.classList.remove('show'),2600)}
 function filterRows(){const term=search.value.toLowerCase();const category=filter.value;
