@@ -1,0 +1,16 @@
+name: Keep EFOPIC feedback server awake
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the public feedback server
+        run: curl --fail --silent --show-error --max-time 20 https://one23-nipj.onrender.com/
