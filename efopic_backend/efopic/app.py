@@ -9,11 +9,15 @@ from contextlib import closing
 from datetime import datetime, timezone
 
 from flask import Flask, Response, jsonify, render_template_string, request
+import requests
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE, "feedback.db"))
 ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
+SUPABASE_TABLE = os.environ.get("SUPABASE_TABLE", "feedback")
 CATEGORIES = {"production": "Production Quality", "service": "General Service",
               "other": "Other Suggestions"}
 LIMIT, WINDOW = 20, 600  # max submissions per IP address per 10 minutes
@@ -53,6 +57,28 @@ def too_many(ip):
     return limited
 
 
+def save_to_supabase(name, category, comments):
+    """Forward a validated feedback submission to Supabase."""
+    if not SUPABASE_URL or not SUPABASE_SERVICE_KEY:
+        return
+    response = requests.post(
+        f"{SUPABASE_URL}/rest/v1/{SUPABASE_TABLE}",
+        headers={
+            "apikey": SUPABASE_SERVICE_KEY,
+            "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal",
+        },
+        json={"name": name, "category": category, "comments": comments},
+        timeout=10,
+    )
+    if not response.ok:
+        raise RuntimeError(
+            f"Supabase rejected feedback ({response.status_code}): "
+            f"{response.text[:300]}"
+        )
+
+
 @app.get("/")
 def home():
     return app.send_static_file("index.html")
@@ -83,6 +109,14 @@ def submit():
             "INSERT INTO feedback (name, category, comments, created_at) VALUES (?, ?, ?, ?)",
             (name, category, comments,
              datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")))
+    try:
+        save_to_supabase(name, category, comments)
+    except requests.RequestException as error:
+        app.logger.error("Supabase request failed: %s", error)
+        return jsonify(error="Feedback saved locally, but cloud sync failed."), 503
+    except RuntimeError as error:
+        app.logger.error("%s", error)
+        return jsonify(error="Feedback saved locally, but cloud sync failed."), 503
     return jsonify(ok=True), 201
 
 

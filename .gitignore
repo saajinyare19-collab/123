@@ -3,3 +3,4 @@ __pycache__/
 .env
 feedback.db
 *.db-journal
+supabase_sync.env
