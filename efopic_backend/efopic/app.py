@@ -43,6 +43,18 @@ with closing(db()) as conn, conn:
 
 
 def all_feedback():
+    if SUPABASE_URL and SUPABASE_SERVICE_KEY:
+        response = requests.get(
+            f"{SUPABASE_URL}/rest/v1/{SUPABASE_TABLE}",
+            headers={
+                "apikey": SUPABASE_SERVICE_KEY,
+                "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
+            },
+            params={"select": "*", "order": "id.desc"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        return response.json()
     with closing(db()) as conn:
         return conn.execute("SELECT * FROM feedback ORDER BY id DESC").fetchall()
 
@@ -204,7 +216,7 @@ table{min-width:820px}.brand h1{font-size:22px}.brand img{width:58px;height:58px
 {% for r in rows %}
 <tr data-category="{{ r.category }}" data-search="{{ r.name }} {{ r.comments }}">
   <td>{{ r.id }}</td>
-  <td><strong>{{ r.name }}</strong><div class="date" data-created-at="{{ r.created_at }}Z">{{ r.created_at }} UTC</div></td>
+  <td><strong>{{ r.name }}</strong><div class="date" data-created-at="{{ r.created_at }}">{{ r.created_at }} UTC</div></td>
   <td><span class="badge">{{ categories[r.category] }}</span></td>
   <td class="msg">{{ r.comments }}</td>
   <td><div class="actions">
@@ -228,7 +240,8 @@ const filter=document.querySelector('#categoryFilter');
 const empty=document.querySelector('#empty');
 const toast=document.querySelector('#toast');
 document.querySelectorAll('[data-created-at]').forEach(element=>{
-const date=new Date(element.dataset.createdAt);
+const raw=element.dataset.createdAt;
+const date=new Date(raw.includes('T') ? raw : raw.replace(' ','T')+'Z');
 if(!Number.isNaN(date.getTime())){
 element.textContent=new Intl.DateTimeFormat(undefined,{
 dateStyle:'medium',timeStyle:'medium'
@@ -273,10 +286,25 @@ def delete_feedback(feedback_id):
         return denied
     if request.headers.get("X-Admin-Action") != "delete":
         return jsonify(error="Invalid admin action."), 400
-    with closing(db()) as conn, conn:
-        cursor = conn.execute("DELETE FROM feedback WHERE id = ?", (feedback_id,))
-    if cursor.rowcount == 0:
-        return jsonify(error="Feedback not found."), 404
+    if SUPABASE_URL and SUPABASE_SERVICE_KEY:
+        response = requests.delete(
+            f"{SUPABASE_URL}/rest/v1/{SUPABASE_TABLE}",
+            headers={
+                "apikey": SUPABASE_SERVICE_KEY,
+                "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
+                "Prefer": "return=representation",
+            },
+            params={"id": f"eq.{feedback_id}"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        if not response.json():
+            return jsonify(error="Feedback not found."), 404
+    else:
+        with closing(db()) as conn, conn:
+            cursor = conn.execute("DELETE FROM feedback WHERE id = ?", (feedback_id,))
+        if cursor.rowcount == 0:
+            return jsonify(error="Feedback not found."), 404
     return jsonify(ok=True)
 
 
