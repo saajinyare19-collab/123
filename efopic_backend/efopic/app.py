@@ -125,10 +125,10 @@ def submit():
         save_to_supabase(name, category, comments)
     except requests.RequestException as error:
         app.logger.error("Supabase request failed: %s", error)
-        return jsonify(error="Feedback saved locally, but cloud sync failed."), 503
+        return jsonify(ok=True, warning="Feedback saved locally; cloud sync is unavailable."), 201
     except RuntimeError as error:
         app.logger.error("%s", error)
-        return jsonify(error="Feedback saved locally, but cloud sync failed."), 503
+        return jsonify(ok=True, warning="Feedback saved locally; cloud sync is unavailable."), 201
     return jsonify(ok=True), 201
 
 

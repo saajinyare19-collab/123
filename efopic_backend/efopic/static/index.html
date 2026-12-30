@@ -94,6 +94,7 @@
         event.preventDefault();
         formError.textContent = '';
         submitBtn.disabled = true;
+        submitBtn.textContent = 'SAVING...';
         try {
             const response = await fetch('/api/feedback', {
                 method: 'POST',
@@ -110,6 +111,7 @@
             formError.textContent = 'Cannot reach the server. Please check your connection and try again.';
         } finally {
             submitBtn.disabled = false;
+            submitBtn.textContent = 'SUBMIT TO EFOPIC';
         }
     });
 
